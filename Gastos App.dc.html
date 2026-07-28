@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#161826">
+<link rel="icon" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+  <link rel="stylesheet" href="./assets/nocturne-styles.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    body{margin:0}
+    @keyframes gc-spin{to{transform:rotate(360deg)}}
+    .gc-spinner{animation:gc-spin 1s linear infinite;display:inline-flex}
+    .gc-stripes{background-image:repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text) 7%, transparent) 0 10px, transparent 10px 20px)}
+    .gc-scroll::-webkit-scrollbar{display:none}
+  </style>
+</helmet>
+
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-neutral-900);padding:48px 20px;font-family:var(--font-body);box-sizing:border-box">
+<div style="width:402px;height:874px;background:var(--color-bg);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);overflow:hidden;position:relative;display:flex;flex-direction:column;color:var(--color-text)">
+
+  <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;flex-direction:column;height:100%">
+      <div style="padding:28px var(--space-4) var(--space-2);flex:none">
+        <div style="display:flex;align-items:baseline;justify-content:space-between">
+          <h4 style="margin:0">Resumen</h4>
+          <span class="text-muted" style="font-size:12px">Todo el historial</span>
+        </div>
+      </div>
+      <div class="gc-scroll" style="flex:1;overflow-y:auto;padding:0 var(--space-4) 96px;display:flex;flex-direction:column;gap:var(--space-4)">
+        <div class="card elev-sm" style="gap:4px">
+          <span class="card-kicker">Total gastado</span>
+          <div style="font-family:var(--font-heading);font-weight:600;font-size:40px;letter-spacing:-0.02em">{{ totalFormatted }}</div>
+          <span class="text-muted" style="font-size:12px">{{ expensesCount }} movimientos registrados</span>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+          <h6 style="margin:0">Por categoría</h6>
+          <sc-for list="{{ breakdown }}" as="b" hint-placeholder-count="3">
+            <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:var(--space-2)">
+              <div style="display:flex;justify-content:space-between;font-size:13px">
+                <span>{{ b.name }}</span>
+                <span class="text-muted">{{ b.amountFormatted }} · {{ b.pct }}%</span>
+              </div>
+              <div style="height:4px;border-radius:2px;background:var(--color-surface);overflow:hidden">
+                <div style="height:100%;width:{{ b.pctStyle }};background:var(--color-accent)"></div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <h6 style="margin:0">Gastos recientes</h6>
+            <button class="btn btn-ghost" style="font-size:12px;padding:0" onClick="{{ goHistorial }}">Ver todo</button>
+          </div>
+          <sc-for list="{{ recentExpenses }}" as="e" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) 0">
+              <div style="width:36px;height:36px;border-radius:var(--radius-md);background:var(--color-surface);display:flex;align-items:center;justify-content:center;flex:none">
+                <i class="ph ph-receipt" style="color:var(--color-accent);font-size:18px"></i>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:14px">{{ e.merchant }}</div>
+                <div class="text-muted" style="font-size:11px">{{ e.categoryName }} · {{ e.dateFormatted }}</div>
+              </div>
+              <div style="font-size:14px;font-family:var(--font-heading)">{{ e.amountFormatted }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isHistorial }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;height:100%">
+      <div style="padding:28px var(--space-4) var(--space-3)"><h4 style="margin:0">Historial</h4></div>
+      <div class="gc-scroll" style="padding:0 var(--space-4) var(--space-3);display:flex;gap:6px;overflow-x:auto">
+        <sc-for list="{{ historialFilterOptions }}" as="f" hint-placeholder-count="5">
+          <button class="{{ f.className }}" style="border:none;cursor:pointer;font-family:inherit;white-space:nowrap" onClick="{{ f.onClick }}">{{ f.name }}</button>
+        </sc-for>
+      </div>
+      <div class="gc-scroll" style="flex:1;overflow-y:auto;padding:0 var(--space-4) 96px">
+        <sc-if value="{{ hasFiltered }}" hint-placeholder-val="{{ true }}">
+          <sc-for list="{{ filteredExpenses }}" as="e" hint-placeholder-count="6">
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) 0;border-bottom:1px solid var(--color-divider)">
+              <div style="width:36px;height:36px;border-radius:var(--radius-md);background:var(--color-surface);display:flex;align-items:center;justify-content:center;flex:none">
+                <i class="ph ph-receipt" style="color:var(--color-accent);font-size:18px"></i>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:14px">{{ e.merchant }}</div>
+                <div class="text-muted" style="font-size:11px">{{ e.categoryName }} · {{ e.dateFormatted }}</div>
+              </div>
+              <div style="font-size:14px;font-family:var(--font-heading)">{{ e.amountFormatted }}</div>
+            </div>
+          </sc-for>
+        </sc-if>
+        <sc-if value="{{ hasNoFiltered }}" hint-placeholder-val="{{ false }}">
+          <p class="text-muted" style="text-align:center;margin-top:var(--space-8)">Sin gastos en esta categoría.</p>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isCategorias }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;height:100%">
+      <div style="padding:28px var(--space-4) var(--space-3);display:flex;justify-content:space-between;align-items:center">
+        <h4 style="margin:0">Categorías</h4>
+        <button class="btn btn-icon btn-secondary" onClick="{{ openAddCategory }}"><i class="ph ph-plus"></i></button>
+      </div>
+      <div class="gc-scroll" style="flex:1;overflow-y:auto;padding:0 var(--space-4) 96px;display:flex;flex-direction:column;gap:var(--space-3)">
+        <sc-for list="{{ categoryCards }}" as="c" hint-placeholder-count="4">
+          <div class="card elev-sm" style="flex-direction:row;align-items:center;justify-content:space-between">
+            <div>
+              <div class="card-title" style="font-size:15px">{{ c.name }}</div>
+              <div class="text-muted" style="font-size:12px">{{ c.count }} movimientos</div>
+            </div>
+            <div style="font-family:var(--font-heading);font-size:15px">{{ c.amountFormatted }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ isAjustes }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;height:100%">
+      <div style="padding:28px var(--space-4) var(--space-3)"><h4 style="margin:0">Configuración</h4></div>
+      <div class="gc-scroll" style="flex:1;overflow-y:auto;padding:0 var(--space-4) 96px;display:flex;flex-direction:column;gap:var(--space-4)">
+        <div class="card elev-sm" style="flex-direction:row;align-items:center;gap:var(--space-3)">
+          <div style="width:48px;height:48px;border-radius:50%;background:var(--color-accent-800);display:flex;align-items:center;justify-content:center;flex:none">
+            <i class="ph ph-user" style="color:var(--color-accent-100);font-size:22px"></i>
+          </div>
+          <div>
+            <div style="font-family:var(--font-heading);font-size:15px">Tu cuenta</div>
+            <div class="text-muted" style="font-size:12px">Datos guardados solo en este dispositivo</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-3) 0;border-bottom:1px solid var(--color-divider)">
+            <span style="font-size:14px">Moneda</span><span class="text-muted" style="font-size:13px">MXN</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-3) 0;border-bottom:1px solid var(--color-divider)">
+            <span style="font-size:14px">Notificaciones</span><i class="ph ph-toggle-right" style="font-size:24px;color:var(--color-accent)"></i>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-3) 0;border-bottom:1px solid var(--color-divider)">
+            <span style="font-size:14px">Exportar mis datos</span><i class="ph ph-caret-right text-muted"></i>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-3) 0">
+            <span style="font-size:14px">Ayuda y soporte</span><i class="ph ph-caret-right text-muted"></i>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-block">Cerrar sesión</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showTabBar }}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:0;right:0;bottom:0;height:82px;background:var(--color-surface);border-top:1px solid var(--color-divider);display:flex;align-items:center;justify-content:space-around;padding-bottom:14px;z-index:5">
+      <button onClick="{{ goHome }}" style="display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:none;cursor:pointer;color:{{ homeColor }}">
+        <i class="ph ph-house" style="font-size:22px"></i>
+        <span style="font-size:10px">Inicio</span>
+      </button>
+      <button onClick="{{ goHistorial }}" style="display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:none;cursor:pointer;color:{{ historialColor }}">
+        <i class="ph ph-clock-counter-clockwise" style="font-size:22px"></i>
+        <span style="font-size:10px">Historial</span>
+      </button>
+      <button class="btn btn-primary" onClick="{{ openScan }}" style="width:56px;height:56px;border-radius:50%;padding:0;margin-top:-26px;background:var(--color-bg)">
+        <i class="ph ph-camera" style="font-size:24px"></i>
+      </button>
+      <button onClick="{{ goCategorias }}" style="display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:none;cursor:pointer;color:{{ categoriasColor }}">
+        <i class="ph ph-tag" style="font-size:22px"></i>
+        <span style="font-size:10px">Categorías</span>
+      </button>
+      <button onClick="{{ goAjustes }}" style="display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:none;cursor:pointer;color:{{ ajustesColor }}">
+        <i class="ph ph-gear" style="font-size:22px"></i>
+        <span style="font-size:10px">Ajustes</span>
+      </button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ scanFlow }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:var(--color-bg);z-index:20;display:flex;flex-direction:column">
+
+      <sc-if value="{{ isCameraStep }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:1;display:flex;flex-direction:column">
+          <div style="padding:var(--space-4);display:flex;justify-content:space-between;align-items:center">
+            <button class="btn btn-icon" onClick="{{ closeScan }}"><i class="ph ph-x"></i></button>
+            <span style="font-size:13px" class="text-muted">Escanear ticket</span>
+            <span style="width:36px"></span>
+          </div>
+          <div class="gc-stripes" style="flex:1;margin:0 var(--space-4);border-radius:var(--radius-md);position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden">
+            <div style="position:absolute;inset:24px;border:2px dashed var(--color-accent);border-radius:var(--radius-md)"></div>
+            <span class="text-muted" style="font-size:12px;letter-spacing:0.05em;text-transform:uppercase">vista de cámara</span>
+          </div>
+          <p class="text-muted" style="text-align:center;font-size:13px;margin:var(--space-4)">Encuadra el ticket dentro del marco</p>
+          <div style="display:flex;justify-content:center;padding-bottom:var(--space-8)">
+            <button onClick="{{ takePhoto }}" style="width:68px;height:68px;border-radius:50%;border:3px solid var(--color-accent);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center">
+              <span style="width:52px;height:52px;border-radius:50%;background:var(--color-accent)"></span>
+            </button>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isAnalyzingStep }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--space-4)">
+          <div class="gc-stripes" style="width:100%;max-width:240px;aspect-ratio:3/4;border-radius:var(--radius-md);opacity:0.5"></div>
+          <i class="ph ph-circle-notch gc-spinner" style="font-size:30px;color:var(--color-accent)"></i>
+          <div style="text-align:center">
+            <div style="font-family:var(--font-heading);font-size:16px">Leyendo tu ticket…</div>
+            <div class="text-muted" style="font-size:12px;margin-top:4px">Detectando comercio y monto total</div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isReviewStep }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:1;display:flex;flex-direction:column">
+          <div style="padding:var(--space-4);display:flex;justify-content:space-between;align-items:center">
+            <button class="btn btn-icon" onClick="{{ discardScan }}"><i class="ph ph-x"></i></button>
+            <span style="font-size:13px" class="text-muted">Revisar gasto</span>
+            <span style="width:36px"></span>
+          </div>
+          <div class="gc-scroll" style="flex:1;overflow-y:auto;padding:0 var(--space-4);display:flex;flex-direction:column;gap:var(--space-4)">
+            <div class="tag tag-accent" style="align-self:flex-start"><i class="ph ph-sparkle" style="margin-right:4px"></i>Ticket leído</div>
+            <div class="field">
+              <label>Comercio</label>
+              <input class="input" value="{{ reviewData.merchant }}" onChange="{{ onMerchantChange }}">
+            </div>
+            <div style="display:flex;gap:var(--space-3)">
+              <div class="field" style="flex:1">
+                <label>Fecha</label>
+                <input class="input" type="date" value="{{ reviewData.date }}" onChange="{{ onDateChange }}">
+              </div>
+              <div class="field" style="flex:1">
+                <label>Monto total (MXN)</label>
+                <input class="input" type="number" value="{{ reviewData.amount }}" onChange="{{ onAmountChange }}">
+              </div>
+            </div>
+            <div class="field">
+              <label>Categoría sugerida</label>
+              <div class="seg" style="width:100%">
+                <sc-for list="{{ reviewCategoryOptions }}" as="opt" hint-placeholder-count="4">
+                  <label class="seg-opt" style="flex:1;justify-content:center">
+                    <input type="radio" name="reviewCategory" checked="{{ opt.checked }}" onChange="{{ opt.onSelect }}">
+                    {{ opt.name }}
+                  </label>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)">
+            <button class="btn btn-primary btn-block" onClick="{{ saveExpense }}">Guardar gasto</button>
+            <button class="btn btn-ghost" onClick="{{ discardScan }}" style="align-self:center">Descartar</button>
+          </div>
+        </div>
+      </sc-if>
+
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:96px;background:var(--color-accent-800);color:var(--color-accent-100);padding:8px 16px;border-radius:var(--radius-md);font-size:13px;box-shadow:var(--shadow-md);z-index:30">{{ toast }}</div>
+  </sc-if>
+
+  <sc-if value="{{ addCategoryOpen }}" hint-placeholder-val="{{ false }}">
+    <div class="dialog-backdrop" style="position:absolute;z-index:40">
+      <div class="dialog">
+        <div class="dialog-title">Nueva categoría</div>
+        <div class="field"><label>Nombre</label><input class="input" value="{{ newCategoryName }}" onChange="{{ onNewCategoryNameChange }}" placeholder="Ej. Suscripciones"></div>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" onClick="{{ closeAddCategory }}">Cancelar</button>
+          <button class="btn btn-primary" onClick="{{ confirmAddCategory }}">Agregar</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{
+  &quot;$preview&quot;: {&quot;width&quot;: 480, &quot;height&quot;: 900},
+  &quot;startTab&quot;: {&quot;editor&quot;:&quot;enum&quot;, &quot;default&quot;:&quot;home&quot;, &quot;tsType&quot;:&quot;'home'|'historial'|'categorias'|'ajustes'&quot;, &quot;options&quot;:[&quot;home&quot;,&quot;historial&quot;,&quot;categorias&quot;,&quot;ajustes&quot;], &quot;section&quot;:&quot;Comportamiento&quot;},
+  &quot;analysisDelayMs&quot;: {&quot;editor&quot;:&quot;range&quot;, &quot;default&quot;:2200, &quot;min&quot;:800, &quot;max&quot;:4000, &quot;step&quot;:200, &quot;tsType&quot;:&quot;number&quot;, &quot;unit&quot;:&quot;ms&quot;, &quot;section&quot;:&quot;Comportamiento&quot;}
+}">
+const DEFAULT_CATEGORIES = [
+  {id:'fijos', name:'Fijos'},
+  {id:'casa', name:'Casa'},
+  {id:'innecesarios', name:'Innecesarios'},
+  {id:'otros', name:'Otros'},
+];
+
+const SEED_EXPENSES = [
+  {id:'s1', merchant:'Renta departamento', category:'fijos', amount:8500, date:'2026-07-01'},
+  {id:'s2', merchant:'CFE (luz)', category:'fijos', amount:620, date:'2026-07-05'},
+  {id:'s3', merchant:'Netflix', category:'fijos', amount:219, date:'2026-07-03'},
+  {id:'s4', merchant:'Walmart', category:'casa', amount:1240, date:'2026-07-10'},
+  {id:'s5', merchant:'Soriana', category:'casa', amount:860, date:'2026-07-18'},
+  {id:'s6', merchant:'Gas natural', category:'casa', amount:450, date:'2026-07-12'},
+  {id:'s7', merchant:'Starbucks', category:'innecesarios', amount:145, date:'2026-07-20'},
+  {id:'s8', merchant:'Cinépolis', category:'innecesarios', amount:280, date:'2026-07-22'},
+  {id:'s9', merchant:'Uber Eats', category:'innecesarios', amount:310, date:'2026-07-24'},
+  {id:'s10', merchant:'Farmacia Guadalajara', category:'otros', amount:190, date:'2026-07-15'},
+  {id:'s11', merchant:'Uber', category:'otros', amount:95, date:'2026-07-26'},
+];
+
+const SIM_RESULTS = [
+  {merchant:'OXXO', amount:'156.50', category:'innecesarios'},
+  {merchant:'Farmacia Guadalajara', amount:'238.00', category:'otros'},
+  {merchant:'Walmart Express', amount:'412.30', category:'casa'},
+];
+
+const STORAGE_KEY = 'gastosApp:v1';
+
+function loadPersisted() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.expenses) && Array.isArray(parsed.categories)) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+class Component extends DCLogic {
+  state = {
+    tab: this.props.startTab || 'home',
+    scanFlow: null,
+    reviewData: null,
+    ...(loadPersisted() || { expenses: SEED_EXPENSES, categories: DEFAULT_CATEGORIES }),
+    toast: null,
+    historialFilter: 'all',
+    addCategoryOpen: false,
+    newCategoryName: '',
+  };
+
+  persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ expenses: this.state.expenses, categories: this.state.categories }));
+    } catch (e) {}
+  }
+
+  formatCurrency(n) {
+    return (n || 0).toLocaleString('es-MX', {style:'currency', currency:'MXN', maximumFractionDigits:0});
+  }
+  formatDate(iso) {
+    const d = new Date(iso + 'T00:00:00');
+    return d.toLocaleDateString('es-MX', {day:'numeric', month:'short'});
+  }
+  decorate(e, catMap) {
+    return {...e, amountFormatted: this.formatCurrency(e.amount), dateFormatted: this.formatDate(e.date), categoryName: catMap[e.category] || 'Otros'};
+  }
+
+  openScan = () => this.setState({scanFlow:'camera'});
+  closeScan = () => this.setState({scanFlow:null, reviewData:null});
+  discardScan = () => this.setState({scanFlow:null, reviewData:null});
+
+  takePhoto = () => {
+    this.setState({scanFlow:'analyzing'});
+    const delay = this.props.analysisDelayMs ?? 2200;
+    setTimeout(() => {
+      const pick = SIM_RESULTS[Math.floor(Math.random() * SIM_RESULTS.length)];
+      this.setState({scanFlow:'review', reviewData:{merchant:pick.merchant, amount:pick.amount, category:pick.category, date:'2026-07-27'}});
+    }, delay);
+  };
+
+  updateReviewField = (field, value) => this.setState(s => ({reviewData: {...s.reviewData, [field]: value}}));
+
+  saveExpense = () => {
+    const rd = this.state.reviewData;
+    if (!rd || !rd.merchant || !rd.amount) return;
+    const newExpense = {id:'e' + Date.now(), merchant: rd.merchant, amount: parseFloat(rd.amount) || 0, category: rd.category, date: rd.date};
+    this.setState(s => ({expenses: [newExpense, ...s.expenses], scanFlow:null, reviewData:null, tab:'historial', toast:'Gasto guardado'}), () => this.persist());
+    setTimeout(() => this.setState({toast:null}), 2200);
+  };
+
+  setHistorialFilter = (id) => this.setState({historialFilter:id});
+  openAddCategory = () => this.setState({addCategoryOpen:true, newCategoryName:''});
+  closeAddCategory = () => this.setState({addCategoryOpen:false});
+  confirmAddCategory = () => {
+    const name = this.state.newCategoryName.trim();
+    if (!name) return;
+    const id = 'c' + Date.now();
+    this.setState(s => ({categories:[...s.categories, {id, name}], addCategoryOpen:false, newCategoryName:''}), () => this.persist());
+  };
+
+  renderVals() {
+    const {tab, scanFlow, reviewData, expenses, categories, toast, historialFilter, addCategoryOpen, newCategoryName} = this.state;
+    const total = expenses.reduce((s, e) => s + e.amount, 0);
+    const catMap = {};
+    categories.forEach(c => catMap[c.id] = c.name);
+
+    const breakdown = categories.map(c => {
+      const amt = expenses.filter(e => e.category === c.id).reduce((s, e) => s + e.amount, 0);
+      const pct = total ? Math.round((amt / total) * 100) : 0;
+      return {id:c.id, name:c.name, amount:amt, amountFormatted:this.formatCurrency(amt), pct, pctStyle: pct + '%'};
+    }).filter(b => b.amount > 0).sort((a, b) => b.amount - a.amount);
+
+    const sortedExpenses = [...expenses].sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
+    const recentExpenses = sortedExpenses.slice(0, 4).map(e => this.decorate(e, catMap));
+
+    const filteredExpenses = (historialFilter === 'all' ? sortedExpenses : sortedExpenses.filter(e => e.category === historialFilter)).map(e => this.decorate(e, catMap));
+
+    const historialFilterOptions = [{id:'all', name:'Todos'}, ...categories].map(c => ({
+      id: c.id, name: c.name,
+      className: historialFilter === c.id ? 'tag tag-accent' : 'tag tag-neutral',
+      onClick: () => this.setHistorialFilter(c.id),
+    }));
+
+    const categoryCards = categories.map(c => {
+      const catExpenses = expenses.filter(e => e.category === c.id);
+      const amt = catExpenses.reduce((s, e) => s + e.amount, 0);
+      return {id:c.id, name:c.name, amountFormatted:this.formatCurrency(amt), count:catExpenses.length};
+    });
+
+    const reviewCategoryOptions = reviewData ? categories.map(c => ({
+      id:c.id, name:c.name, checked: reviewData.category === c.id,
+      onSelect: () => this.updateReviewField('category', c.id),
+    })) : [];
+
+    return {
+      isHome: tab === 'home', isHistorial: tab === 'historial', isCategorias: tab === 'categorias', isAjustes: tab === 'ajustes',
+      goHome: () => this.setState({tab:'home'}),
+      goHistorial: () => this.setState({tab:'historial'}),
+      goCategorias: () => this.setState({tab:'categorias'}),
+      goAjustes: () => this.setState({tab:'ajustes'}),
+      homeColor: tab === 'home' ? 'var(--color-accent)' : 'var(--color-neutral-400)',
+      historialColor: tab === 'historial' ? 'var(--color-accent)' : 'var(--color-neutral-400)',
+      categoriasColor: tab === 'categorias' ? 'var(--color-accent)' : 'var(--color-neutral-400)',
+      ajustesColor: tab === 'ajustes' ? 'var(--color-accent)' : 'var(--color-neutral-400)',
+      showTabBar: !scanFlow,
+
+      totalFormatted: this.formatCurrency(total),
+      expensesCount: expenses.length,
+      breakdown, recentExpenses,
+
+      historialFilterOptions, filteredExpenses,
+      hasFiltered: filteredExpenses.length > 0,
+      hasNoFiltered: filteredExpenses.length === 0,
+
+      categoryCards,
+      openAddCategory: this.openAddCategory, closeAddCategory: this.closeAddCategory,
+      addCategoryOpen, newCategoryName,
+      onNewCategoryNameChange: (e) => this.setState({newCategoryName: e.target.value}),
+      confirmAddCategory: this.confirmAddCategory,
+
+      scanFlow, openScan: this.openScan, closeScan: this.closeScan, discardScan: this.discardScan, takePhoto: this.takePhoto,
+      isCameraStep: scanFlow === 'camera', isAnalyzingStep: scanFlow === 'analyzing', isReviewStep: scanFlow === 'review',
+      reviewData: reviewData || {}, reviewCategoryOptions,
+      onMerchantChange: (e) => this.updateReviewField('merchant', e.target.value),
+      onDateChange: (e) => this.updateReviewField('date', e.target.value),
+      onAmountChange: (e) => this.updateReviewField('amount', e.target.value),
+      saveExpense: this.saveExpense,
+
+      toast,
+    };
+  }
+}
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
